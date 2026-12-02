@@ -18,13 +18,13 @@
   :root{
     --bg:#0d0f12; --panel:#14171c; --panel2:#1c2027; --line:#262b34;
     --text:#eceef2; --mute:#8b93a3; --accent:#e9b04c; --accent2:#4fc3a1; --danger:#f2787b;
-    --lyric:#d3d7de; --hover:#232832; --shadow:0 10px 30px -12px rgba(0,0,0,.7);
+    --chipbg:rgba(79,195,161,.18); --chordtxt:#7fe3c3; --lyric:#d3d7de; --hover:#232832; --shadow:0 10px 30px -12px rgba(0,0,0,.7);
     --size:22px; --onaccent:#1a1200; --onaccent2:#04251a;
   }
   :root[data-theme=light]{
     --bg:#f6f4ef; --panel:#ffffff; --panel2:#eeebe4; --line:#d9d5cb;
     --text:#1f2328; --mute:#6b7280; --accent:#b45309; --accent2:#047857; --danger:#c62828;
-    --onaccent:#ffffff; --onaccent2:#ffffff; --lyric:#2b3038; --hover:#e6e2d9; --shadow:0 10px 30px -14px rgba(60,50,30,.25);
+    --onaccent:#ffffff; --onaccent2:#ffffff; --chipbg:#d9efe3; --chordtxt:#14724f; --lyric:#1f2328; --hover:#e6e2d9; --shadow:0 10px 30px -14px rgba(60,50,30,.25);
   }
   :root[data-theme=light] button:hover{border-color:#b9b4a8}
   :root[data-theme=light] #modal{background:rgba(0,0,0,.35)}
@@ -74,12 +74,13 @@
   #play.on{background:var(--accent2);border-color:var(--accent2);color:var(--onaccent2)}
 
   #stage{flex:1;overflow:auto;position:relative;scroll-behavior:auto;touch-action:pan-x pan-y}
-  #sheet{max-width:none;margin:0 auto;padding:28px 28px 70vh;font-family:'JetBrains Mono',ui-monospace,Menlo,Consolas,monospace;font-size:var(--size);line-height:1.55;white-space:pre;overflow-wrap:normal;width:max-content;min-width:0}
-  #sheet .c{color:var(--accent);font-weight:700}
-  #sheet .s{color:var(--accent2);font-weight:700;margin-top:.7em;display:block}
+  #sheet{margin:0 auto;padding:28px 28px 70vh;font-family:'JetBrains Mono',ui-monospace,Menlo,Consolas,monospace;font-size:var(--size);line-height:1.55;white-space:pre;overflow-wrap:normal;width:auto;max-width:1100px;box-sizing:border-box}
+  #sheet .c{color:var(--chordtxt);font-weight:500}
+  #sheet .chip{background:var(--chipbg);color:var(--chordtxt);border-radius:.3em;padding:.05em .22em;margin:0 -.22em}
+  #sheet .s{color:var(--text);font-weight:400;margin-top:.9em;display:block}
   #sheet .l{color:var(--lyric)}
   #sheet .ln{display:block;min-height:1.55em}
-  #sheet .sep{width:var(--sepw,100%);display:flex;align-items:center;gap:14px;margin:2.2em 0 1em;font-family:'DM Sans',system-ui,sans-serif;white-space:normal}
+  #sheet .sep{width:100%;display:flex;align-items:center;gap:14px;margin:2.2em 0 1em;font-family:'DM Sans',system-ui,sans-serif;white-space:normal}
   #sheet .sep:first-child{margin-top:0}
   #sheet .sep::before,#sheet .sep::after{content:'';height:2px;background:var(--line);flex:1}
   #sheet .sep .pill{background:var(--accent);color:var(--onaccent);font-weight:700;border-radius:999px;padding:6px 16px;font-size:.62em;letter-spacing:.04em;text-transform:uppercase;white-space:nowrap}
@@ -139,8 +140,8 @@
   #play:hover{background:var(--accent);filter:brightness(1.08)}
   #play.on{background:var(--accent2);border-color:var(--accent2);color:var(--onaccent2);box-shadow:0 6px 18px -8px var(--accent2)}
   #stage{background:var(--bg)}
+  :root[data-theme=light] #stage{background:#fff}
   #sheet{line-height:1.6}
-  #sheet .c{letter-spacing:.01em}
   #sheet .sep::before,#sheet .sep::after{background:linear-gradient(90deg,transparent,var(--line))}
   #sheet .sep::after{background:linear-gradient(270deg,transparent,var(--line))}
   #sheet .sep .pill{box-shadow:0 6px 16px -8px var(--accent)}
@@ -185,6 +186,17 @@
 
   .scanrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
   .scanrow .findlbl{margin-right:auto}
+
+  #sheet .ln.cont{margin-top:.3em}
+  /* ---- Edit screen: use the whole screen ---- */
+  body.editing #bar{display:none}
+  #editwrap{padding:10px;gap:8px}
+  .edtop{display:flex;gap:8px;align-items:center}
+  .edtop input{flex:1;min-width:0;font-weight:700;font-size:18px}
+  .edtools{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+  #scanStatus:empty{display:none}
+  #text{font-size:16px;line-height:1.5;padding:12px}
+  .edbottom{display:flex;justify-content:space-between;align-items:center;gap:8px}
 </style>
 </head>
 <body>
@@ -230,30 +242,29 @@
   <div id="stage"><div id="sheet"></div></div>
 
   <div id="editwrap">
-    <div class="hint">Paste your chords and lyrics below, then press <b>Done</b>. Chord lines (like <code>G  D  Em  C</code>) are highlighted automatically.</div>
-    <div class="findpanel" style="gap:6px">
-      <div class="findlbl">✎ Song title</div>
-      <input id="title2" placeholder="Song title" aria-label="Song title" style="font-weight:700;font-size:17px">
+    <div class="edtop">
+      <input id="title2" placeholder="Song title" aria-label="Song title">
+      <button class="primary" id="done">Done</button>
     </div>
-    <div class="findpanel">
-      <div class="findlbl">🔍 Search chords online</div>
+    <div class="edtools">
+      <button class="small" id="cleanBtn" title="Remove website header/footer from pasted text">🧹 Clean up</button>
+      <button class="small" id="scanBtn" title="Read chords and lyrics from a photo or screenshot">📷 Scan photo</button>
+      <button class="small" id="findToggle" title="Search for chords online">🔍 Search chords</button>
+      <input type="file" id="scanFile" accept="image/*" multiple style="display:none">
+    </div>
+    <div class="hint" id="scanStatus"></div>
+    <div class="findpanel" id="findPanel" style="display:none">
+      <div class="findlbl">🔍 Search chords online (this does not change the title)</div>
       <div class="findrow">
         <input id="findQ" placeholder="Type a song to search, then tap a button" aria-label="Search term">
         <a class="btn small" id="findG2" target="_blank" rel="noopener noreferrer">🔍 Google</a>
         <a class="btn small" id="findUG" target="_blank" rel="noopener noreferrer">🎸 Ultimate Guitar</a>
       </div>
     </div>
-    <div class="scanrow">
-      <div class="findlbl">✎ Chords and lyrics</div>
-      <button class="small" id="cleanBtn" title="Remove website header/footer from pasted text">🧹 Clean up</button>
-      <button class="small" id="scanBtn" title="Read chords and lyrics from a photo or screenshot">📷 Scan photo</button>
-      <input type="file" id="scanFile" accept="image/*" multiple style="display:none">
-      <span class="hint" id="scanStatus"></span>
-    </div>
-    <textarea id="text" spellcheck="false" placeholder="[Verse 1]&#10;G        D&#10;Paste your chords here..."></textarea>
-    <div style="display:flex;gap:8px;justify-content:space-between">
-      <button class="danger" id="delSong">Delete song</button>
-      <button class="primary" id="done">Done</button>
+    <textarea id="text" spellcheck="false" placeholder="Paste your chords and lyrics here, then tap Done.&#10;&#10;[Verse 1]&#10;G        D&#10;Paste your chords here..."></textarea>
+    <div class="edbottom">
+      <button class="danger small" id="delSong">Delete song</button>
+      <span class="hint">Chord lines like <code>G  D  Em</code> get colored automatically.</span>
     </div>
   </div>
 </section>
@@ -481,9 +492,57 @@
 
   /* ---------- main view ---------- */
   let editing=false;
-  function renderSheet(){
-    const c=cur(), sheet=$('sheet'); sheet.innerHTML='';
+  /* Lines are wrapped in pairs: the chord line and its lyric line are cut at the same
+     column, so every chord always stays above the word it belongs to. */
+  let lastMaxLen=10;
+  function colsAvail(){
+    const sheet=$('sheet'), w=sheet.clientWidth; if(!w) return Infinity;
+    const cs=getComputedStyle(sheet), pad=(parseFloat(cs.paddingLeft)||0)+(parseFloat(cs.paddingRight)||0);
+    const p=document.createElement('span'); p.style.cssText='position:absolute;visibility:hidden;white-space:pre'; p.textContent='M'.repeat(40);
+    sheet.append(p); const cw=p.getBoundingClientRect().width/40; p.remove();
+    if(!cw) return Infinity;
+    return Math.max(12,Math.floor((w-pad)/cw));
+  }
+  const rtrim=x=>x.replace(/\s+$/,'');
+  function wrapPlain(t,M){
+    const out=[]; t=rtrim(t);
+    while(t.length>M){
+      let p=t.lastIndexOf(' ',M); if(p<Math.floor(M*0.4)) p=M;
+      out.push(rtrim(t.slice(0,p))); t=t.slice(p).replace(/^\s+/,'');
+    }
+    out.push(t); return out;
+  }
+  function wrapPair(C,Lr,M){
+    const out=[], len=()=>Math.max(C.length,Lr.length);
+    const inChord=q=>C[q-1]!==undefined&&C[q]!==undefined&&C[q-1]!==' '&&C[q]!==' ';
+    while(len()>M){
+      let p=-1;
+      for(let q=M;q>=Math.floor(M*0.4);q--){ if((Lr[q]===' '||Lr[q]===undefined)&&!inChord(q)){ p=q; break; } }
+      if(p<0){ for(let q=M;q>=Math.floor(M*0.4);q--){ if(!inChord(q)){ p=q; break; } } }
+      if(p<1) p=M;
+      out.push([rtrim(C.slice(0,p)),rtrim(Lr.slice(0,p))]);
+      let k=0; while(p+k<len()&&(Lr[p+k]===undefined||Lr[p+k]===' ')&&(C[p+k]===undefined||C[p+k]===' ')) k++;
+      C=C.slice(p+k); Lr=Lr.slice(p+k);
+    }
+    if(!out.length||C.trim()||Lr.trim()) out.push([rtrim(C),rtrim(Lr)]);
+    return out;
+  }
+  function buildSheet(){
+    const c=cur(), sheet=$('sheet'); sheet.innerHTML=''; lastMaxLen=10;
     if(!c){ sheet.innerHTML='<div class="empty" style="font-family:DM Sans,sans-serif;font-size:16px">No song yet.<br>Open the menu and tap <b>+ Add song</b> under a set.</div>'; return; }
+    const M=colsAvail();
+    const add=(txt,cls,cont)=>{
+      const d=document.createElement('span'); d.className='ln '+cls+(cont?' cont':'');
+      if(cls==='c'){
+        txt.replace(/(\s+)|(\S+)/g,(m,ws,tok)=>{
+          if(ws) d.append(document.createTextNode(ws));
+          else if(CH.test(tok)){ const ch=document.createElement('span'); ch.className='chip'; ch.textContent=tok; d.append(ch); }
+          else d.append(document.createTextNode(tok));
+          return '';
+        });
+      } else d.textContent=txt;
+      sheet.append(d);
+    };
     const songs=S.view==='set'?c.set.songs:[c.song];
     songs.forEach(sg=>{
       const num=c.set.songs.indexOf(sg)+1;
@@ -495,15 +554,26 @@
       box.append(pill,nm,st); sep.append(box); sheet.append(sep);
       const by=sg.transpose||0;
       if(!(sg.text||'').trim()){ const e=document.createElement('span'); e.className='ln none'; e.textContent='(empty - tap Edit chords and paste)'; sheet.append(e); return; }
-      sg.text.replace(/\r/g,'').split('\n').forEach(line=>{
-        const d=document.createElement('span'); d.className='ln';
-        if(isChordLine(line)){ d.classList.add('c'); d.textContent=transposeLine(line,by); }
-        else if(isSection(line)){ d.classList.add('s'); d.textContent=line.trim(); }
-        else { d.classList.add('l'); d.textContent=line; }
-        sheet.append(d);
-      });
+      const lines=sg.text.replace(/\r/g,'').split('\n');
+      for(let i=0;i<lines.length;i++){
+        const line=lines[i];
+        if(isChordLine(line)){
+          const C=rtrim(transposeLine(line,by)), nxt=lines[i+1];
+          if(nxt!==undefined&&nxt.trim()&&!isChordLine(nxt)&&!isSection(nxt)){
+            const Lr=rtrim(nxt); lastMaxLen=Math.max(lastMaxLen,C.length,Lr.length);
+            wrapPair(C,Lr,M).forEach(([cc,ll],idx)=>{ if(cc.trim()) add(cc,'c',idx>0); add(ll,'l',idx>0&&!cc.trim()); });
+            i++; continue;
+          }
+          lastMaxLen=Math.max(lastMaxLen,C.length);
+          wrapPlain(C,M).forEach(x=>add(x,'c'));
+        } else if(isSection(line)){ add(line.trim(),'s'); }
+        else { lastMaxLen=Math.max(lastMaxLen,line.length); wrapPlain(line,M).forEach(x=>add(x,'l')); }
+      }
     });
-    fitIfAuto();
+  }
+  function renderSheet(){
+    buildSheet();
+    if(S.autoFit!==false){ const before=S.size; fitSize(true); if(Math.abs(S.size-before)>0.05) buildSheet(); }
   }
   function updateFind(){
     const t=$('findQ').value.trim();
@@ -524,7 +594,7 @@
   }
   function renderAll(){ renderSide(); renderBar(); renderSheet(); if(editing && cur()) $('text').value=cur().song.text; }
   function setEdit(on,quiet){
-    editing=on&&!!cur(); stopScroll(); S.editing=editing; save();
+    editing=on&&!!cur(); stopScroll(); S.editing=editing; save(); document.body.classList.toggle('editing',editing);
     $('editwrap').style.display=editing?'flex':'none';
     $('stage').style.display=editing?'none':'block';
     $('editBtn').style.display=editing?'none':'';
@@ -726,32 +796,35 @@
 
   /* ---------- zoom: buttons, Fit, pinch ---------- */
   const MINZ=8, MAXZ=64;
-  function applySize(v,keepPos){
+  let rbT=0, rbFrac=null;
+  function scheduleRebuild(){
+    if(rbT) return;
+    rbT=requestAnimationFrame(()=>{
+      rbT=0; buildSheet();
+      if(rbFrac){ stage.scrollTop=rbFrac[0]*stage.scrollHeight; stage.scrollLeft=rbFrac[1]*stage.scrollWidth; pos=stage.scrollTop; lastSet=pos; rbFrac=null; }
+    });
+  }
+  function applySize(v,keepPos,sync){
     v=Math.max(MINZ,Math.min(MAXZ,Math.round(v*10)/10));
-    const old=S.size; S.size=v;
+    if(v===S.size) return;
+    if(keepPos&&!sync&&rbFrac===null&&stage.scrollHeight) rbFrac=[stage.scrollTop/Math.max(1,stage.scrollHeight),stage.scrollLeft/Math.max(1,stage.scrollWidth)];
+    S.size=v;
     document.documentElement.style.setProperty('--size',v+'px');
     $('fVal').textContent=Math.round(v);
-    setSepW();
-    if(keepPos&&old){ const r=v/old; stage.scrollTop*=r; stage.scrollLeft*=r; pos=stage.scrollTop; lastSet=pos; }
+    if(!sync) scheduleRebuild();
   }
-  function setSepW(){
-    if(!stage.clientWidth) return;
-    const pad=parseFloat(getComputedStyle($('sheet')).paddingLeft)||0;
-    $('sheet').style.setProperty('--sepw',Math.max(200,stage.clientWidth-2*pad)+'px');
+  function fitSize(sync){
+    const sheet=$('sheet'); if(!sheet.clientWidth) return;
+    const cs=getComputedStyle(sheet), pad=(parseFloat(cs.paddingLeft)||0)+(parseFloat(cs.paddingRight)||0);
+    const avail=sheet.clientWidth-pad;
+    applySize(Math.min(28,Math.max(11,avail/(lastMaxLen*0.605))),true,!!sync);
   }
-  function fitSize(){
-    if(!stage.clientWidth) return;
-    let L=10; document.querySelectorAll('#sheet .ln').forEach(el=>{ if(el.textContent.length>L) L=el.textContent.length; });
-    const pad=parseFloat(getComputedStyle($('sheet')).paddingLeft)||0;
-    const avail=stage.clientWidth-2*pad;
-    applySize(Math.min(28,Math.max(11,avail/(L*0.605))),true);
-  }
-  function fitIfAuto(){ if(S.autoFit!==false) fitSize(); else setSepW(); }
+  function fitIfAuto(){ if(S.autoFit!==false) fitSize(); }
   function manual(v){ S.autoFit=false; applySize(v,true); $('fitBtn').classList.remove('on'); save(); }
   $('fUp').onclick=()=>manual(S.size+2);
   $('fDown').onclick=()=>manual(S.size-2);
   $('fitBtn').onclick=()=>{ S.autoFit=true; $('fitBtn').classList.add('on'); fitSize(); save(); };
-  window.addEventListener('resize',()=>{ if(!editing) fitIfAuto(); });
+  window.addEventListener('resize',()=>{ if(!editing){ if(S.autoFit!==false) fitSize(); else scheduleRebuild(); } });
   // pinch with two fingers on the chord sheet
   let pinch=null;
   const dist=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);
@@ -782,7 +855,8 @@
   $('findQ').oninput=updateFind;
   $('findQ').onkeydown=e=>{ if(e.key==='Enter') e.preventDefault(); };
   ['findG2','findUG'].forEach(id=>$(id).addEventListener('click',e=>{ if(!$('findQ').value.trim()){ e.preventDefault(); $('findQ').focus(); } }));
-  $('findG').onclick=()=>{ if(S.view==='set'){ S.view='song'; save(); renderAll(); } setEdit(true); $('findQ').focus(); $('findQ').select(); };
+  $('findToggle').onclick=()=>{ const p=$('findPanel'); const show=p.style.display==='none'; p.style.display=show?'':'none'; if(show){ $('findQ').focus(); $('findQ').select(); } };
+  $('findG').onclick=()=>{ if(S.view==='set'){ S.view='song'; save(); renderAll(); } setEdit(true); $('findPanel').style.display=''; $('findQ').focus(); $('findQ').select(); };
   $('editBtn').onclick=()=>{ if(S.view==='set'){ S.view='song'; save(); renderAll(); } setEdit(true); };
   $('done').onclick=()=>{ setEdit(false); renderBar(); stage.scrollTop=0; pos=0; };
   let delArm=0;
