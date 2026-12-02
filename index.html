@@ -24,7 +24,7 @@
   :root[data-theme=light]{
     --bg:#f6f4ef; --panel:#ffffff; --panel2:#eeebe4; --line:#d9d5cb;
     --text:#1f2328; --mute:#6b7280; --accent:#b45309; --accent2:#047857; --danger:#c62828;
-    --onaccent:#ffffff; --onaccent2:#ffffff; --chipbg:#d9efe3; --chordtxt:#14724f; --lyric:#1f2328; --hover:#e6e2d9; --shadow:0 10px 30px -14px rgba(60,50,30,.25);
+    --onaccent:#ffffff; --onaccent2:#ffffff; --chipbg:#d9efe3; --chordtxt:#14724f; --lyric:#2b3038; --hover:#e6e2d9; --shadow:0 10px 30px -14px rgba(60,50,30,.25);
   }
   :root[data-theme=light] button:hover{border-color:#b9b4a8}
   :root[data-theme=light] #modal{background:rgba(0,0,0,.35)}
@@ -75,8 +75,8 @@
 
   #stage{flex:1;overflow:auto;position:relative;scroll-behavior:auto;touch-action:pan-x pan-y}
   #sheet{margin:0 auto;padding:28px 28px 70vh;font-family:'JetBrains Mono',ui-monospace,Menlo,Consolas,monospace;font-size:var(--size);line-height:1.55;white-space:pre;overflow-wrap:normal;width:auto;max-width:1100px;box-sizing:border-box}
-  #sheet .c{color:var(--chordtxt);font-weight:500}
-  #sheet .chip{background:var(--chipbg);color:var(--chordtxt);border-radius:.3em;padding:.05em .22em;margin:0 -.22em}
+  #sheet .c{color:var(--chordc,var(--accent));font-weight:500}
+  #sheet .chip{background:var(--chipbg2,transparent);border-radius:.3em;padding:.05em .22em;margin:0 -.22em}
   #sheet .s{color:var(--text);font-weight:400;margin-top:.9em;display:block}
   #sheet .l{color:var(--lyric)}
   #sheet .ln{display:block;min-height:1.55em}
@@ -140,7 +140,6 @@
   #play:hover{background:var(--accent);filter:brightness(1.08)}
   #play.on{background:var(--accent2);border-color:var(--accent2);color:var(--onaccent2);box-shadow:0 6px 18px -8px var(--accent2)}
   #stage{background:var(--bg)}
-  :root[data-theme=light] #stage{background:#fff}
   #sheet{line-height:1.6}
   #sheet .sep::before,#sheet .sep::after{background:linear-gradient(90deg,transparent,var(--line))}
   #sheet .sep::after{background:linear-gradient(270deg,transparent,var(--line))}
@@ -235,6 +234,7 @@
     <button id="findG" title="Search for this song's chords online">🔍 Find chords</button>
     <button id="viewBtn" title="Show every song in this set, in order">☷ Whole set</button>
     <button id="play">▶ Autoscroll</button>
+    <button id="colorBtn" title="Change the chord color">🎨 Color</button>
     <button id="themeBtn" title="Switch light / dark">☀ Light</button>
     <button id="editBtn">✎ Edit chords</button>
   </div>
@@ -501,7 +501,7 @@
     const p=document.createElement('span'); p.style.cssText='position:absolute;visibility:hidden;white-space:pre'; p.textContent='M'.repeat(40);
     sheet.append(p); const cw=p.getBoundingClientRect().width/40; p.remove();
     if(!cw) return Infinity;
-    return Math.max(12,Math.floor((w-pad)/cw));
+    return Math.max(8,Math.floor((w-pad)/cw));
   }
   const rtrim=x=>x.replace(/\s+$/,'');
   function wrapPlain(t,M){
@@ -580,6 +580,28 @@
     $('findG2').href='https://www.google.com/search?q='+encodeURIComponent(t+' chords and lyrics');
     $('findUG').href='https://www.ultimate-guitar.com/search.php?search_type=title&value='+encodeURIComponent(t);
   }
+  /* chord colors: [chords, section labels] for dark and light themes */
+  const PALETTES={
+    orange:{n:'Orange',d:['#f2b45c','#8fd6c1'],l:['#b45309','#0f7b57']},
+    sky:{n:'Sky blue',d:['#7cc4ff','#ffd27a'],l:['#1d6fb8','#a15c00']},
+    mint:{n:'Mint',d:['#5ed3a8','#8ab4ff'],l:['#0f7b57','#2f5fc4']},
+    rose:{n:'Rose',d:['#ff9db0','#8fd6c1'],l:['#c2375a','#0f7b57']},
+    lavender:{n:'Lavender',d:['#b9a4ff','#ffd27a'],l:['#6a4fd1','#a15c00']},
+    yellow:{n:'Soft yellow',d:['#ffe08a','#8fd6c1'],l:['#8a6a00','#0f7b57']}
+  };
+  function applyColors(){
+    const p=PALETTES[S.chord]||PALETTES.sky, v=p[S.theme==='light'?'l':'d'], r=document.documentElement.style;
+    const hex=v[0], rgb=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)).join(',');
+    r.setProperty('--chordc',hex); r.setProperty('--secc',v[1]);
+    r.setProperty('--chipbg2','rgba('+rgb+','+(S.theme==='light'?'.14':'.17')+')');
+  }
+  function colorSwatch(key){ const p=PALETTES[key], v=p[S.theme==='light'?'l':'d']; return v[0]; }
+  function openColors(){
+    modal({title:'Chord color',hint:'Tap a color. It changes right away, and the app remembers your choice.',text:'',showText:false,
+      extra:Object.keys(PALETTES).map(k=>[(S.chord||'sky')===k?'✓ '+PALETTES[k].n:PALETTES[k].n,()=>{ S.chord=k; save(); applyColors(); openColors(); },colorSwatch(k)]),
+      action:'Done',fn:()=>{ $('modal').style.display='none'; }});
+  }
+  $('colorBtn').onclick=openColors;
   function renderBar(){
     const c=cur();
     $('title').value=c?c.song.title:''; $('title').disabled=!c;
@@ -589,7 +611,7 @@
     $('viewBtn').textContent=S.view==='set'?'☷ One song':'☷ Whole set';
     $('crumb').textContent=c?curGig().name+' · '+c.set.name+' · '+c.set.songs.length+' songs':'';
     $('spVal').textContent=S.speed;
-    document.documentElement.dataset.theme=S.theme==='light'?'light':'dark';
+    document.documentElement.dataset.theme=S.theme==='light'?'light':'dark'; applyColors();
     $('themeBtn').textContent=S.theme==='light'?'☾ Dark':'☀ Light';
   }
   function renderAll(){ renderSide(); renderBar(); renderSheet(); if(editing && cur()) $('text').value=cur().song.text; }
@@ -805,7 +827,9 @@
     });
   }
   function applySize(v,keepPos,sync){
-    v=Math.max(MINZ,Math.min(MAXZ,Math.round(v*10)/10));
+    let cap=MAXZ; const sh=$('sheet');
+    if(sh.clientWidth){ const cs=getComputedStyle(sh), pd=(parseFloat(cs.paddingLeft)||0)+(parseFloat(cs.paddingRight)||0); cap=Math.min(MAXZ,Math.max(MINZ,(sh.clientWidth-pd)/(14*0.605))); }
+    v=Math.max(MINZ,Math.min(cap,Math.round(v*10)/10));
     if(v===S.size) return;
     if(keepPos&&!sync&&rbFrac===null&&stage.scrollHeight) rbFrac=[stage.scrollTop/Math.max(1,stage.scrollHeight),stage.scrollLeft/Math.max(1,stage.scrollWidth)];
     S.size=v;
@@ -829,14 +853,23 @@
   let pinch=null;
   const dist=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);
   stage.addEventListener('touchstart',e=>{ if(e.touches.length===2){ pinch={d:dist(e.touches),size:S.size}; } },{passive:true});
+  function rebuildKeep(){
+    const fy=stage.scrollTop/Math.max(1,stage.scrollHeight), fx=stage.scrollLeft/Math.max(1,stage.scrollWidth);
+    buildSheet();
+    stage.scrollTop=fy*stage.scrollHeight; stage.scrollLeft=fx*stage.scrollWidth; pos=stage.scrollTop; lastSet=pos;
+  }
   stage.addEventListener('touchmove',e=>{
     if(e.touches.length===2&&pinch){
       e.preventDefault();
       S.autoFit=false; $('fitBtn').classList.remove('on');
-      applySize(pinch.size*dist(e.touches)/pinch.d,true);
+      // only change the text size while pinching (cheap); lines are re-split when the fingers lift
+      const old=S.size; applySize(pinch.size*dist(e.touches)/pinch.d,false,true);
+      const r=S.size/old; if(r!==1){ stage.scrollTop*=r; stage.scrollLeft*=r; pos=stage.scrollTop; lastSet=pos; }
     }
   },{passive:false});
-  stage.addEventListener('touchend',e=>{ if(pinch&&e.touches.length<2){ pinch=null; save(); } },{passive:true});
+  const endPinch=e=>{ if(pinch&&e.touches.length<2){ pinch=null; rebuildKeep(); save(); } };
+  stage.addEventListener('touchend',endPinch,{passive:true});
+  stage.addEventListener('touchcancel',endPinch,{passive:true});
   stage.addEventListener('wheel',e=>{ if(e.ctrlKey){ e.preventDefault(); manual(S.size*(e.deltaY<0?1.08:0.92)); } },{passive:false});
   $('tUp').onclick=()=>shiftT(1); $('tDown').onclick=()=>shiftT(-1);
   function shiftT(d){const c=cur(); if(!c) return; c.song.transpose=Math.max(-11,Math.min(11,(c.song.transpose||0)+d)); save(); renderBar(); renderSheet();}
@@ -884,7 +917,7 @@
     $('mTitle').textContent=o.title; $('mHint').textContent=o.hint;
     $('mText').value=o.text||''; $('mText').readOnly=!!o.readOnly; $('mText').style.display=o.showText?'':'none';
     const ex=$('mExtra'); ex.innerHTML='';
-    (o.extra||[]).forEach(([label,fn])=>{ const b=document.createElement('button'); b.textContent=label; b.onclick=()=>fn(b); ex.append(b); });
+    (o.extra||[]).forEach(([label,fn,color])=>{ const b=document.createElement('button'); b.textContent=label; if(color){ b.style.color=color; b.style.fontWeight='700'; } b.onclick=()=>fn(b); ex.append(b); });
     $('mAction').style.display=o.action?'':'none'; $('mAction').textContent=o.action||''; $('mAction').onclick=o.fn||null;
     $('modal').style.display='flex';
   }
