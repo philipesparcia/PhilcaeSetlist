@@ -196,6 +196,11 @@
   #scanStatus:empty{display:none}
   #text{font-size:16px;line-height:1.5;padding:12px}
   .edbottom{display:flex;justify-content:space-between;align-items:center;gap:8px}
+
+  .gigtools{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+  .gigtools button{flex:1 1 auto}
+  .song.nochords .t{color:var(--mute)}
+  .song.nochords .t::before{content:'○ ';font-size:11px}
 </style>
 </head>
 <body>
@@ -214,6 +219,11 @@
       <button class="small" id="gigEdit" title="Rename gig">✎</button>
       <button class="small" id="gigDel" title="Delete gig">✕</button>
     </div>
+    <div class="gigtools">
+      <button class="small" id="gigImport" title="Paste a setlist and create a gig from it">📋 Import setlist</button>
+      <button class="small" id="nextMissing" title="Jump to the next song that has no chords yet">⏭ Next without chords</button>
+    </div>
+    <div class="hint" id="gigStat" style="margin-top:6px"></div>
   </div>
   <div id="sets"></div>
   <footer>
@@ -249,6 +259,7 @@
     <div class="edtools">
       <button class="small" id="cleanBtn" title="Remove website header/footer from pasted text">🧹 Clean up</button>
       <button class="small" id="scanBtn" title="Read chords and lyrics from a photo or screenshot">📷 Scan photo</button>
+      <button class="small" id="nextBtn" title="Save this song and open the next one that has no chords">⏭ Done, next song</button>
       <button class="small" id="findToggle" title="Search for chords online">🔍 Search chords</button>
       <input type="file" id="scanFile" accept="image/*" multiple style="display:none">
     </div>
@@ -402,9 +413,55 @@
     stopScroll(); save(); renderSide(); renderSheet(); renderBar();
   }
 
+
+  /* ---------- import a pasted setlist, then walk through songs that need chords ---------- */
+  const titleCase=t=>t.toLowerCase().replace(/\b([a-z])/g,m=>m.toUpperCase());
+  function parseSetlist(txt){
+    const lines=txt.replace(/\r/g,'').split('\n').map(l=>l.trim()).filter(Boolean);
+    let gigName='', sets=[], curSet=null;
+    for(const l of lines){
+      const m=l.match(/^\(?(\d+)[\.\):]\s*(.+)$/);
+      if(m){
+        if(!curSet){ curSet={name:'Set 1',songs:[]}; sets.push(curSet); }
+        let t=m[2].trim(), artist=''; const parts=t.split(/\s+[–—-]\s+/);
+        if(parts.length>=2){ t=parts[0].trim(); artist=parts.slice(1).join(' - ').trim(); }
+        if(t) curSet.songs.push({title:t,artist});
+        continue;
+      }
+      if(/^(set\b|encore\b|opening\b|closing\b|first set|second set|third set|fourth set)/i.test(l)){
+        let n=l.replace(/^SET\b/,'Set'); if(n===n.toUpperCase()) n=titleCase(n);
+        curSet={name:n,songs:[]}; sets.push(curSet); continue;
+      }
+      if(!gigName&&!sets.length) gigName=(l===l.toUpperCase()?titleCase(l):l);
+    }
+    return {name:gigName||'New Gig',sets:sets.filter(x=>x.songs.length)};
+  }
+  $('gigImport').onclick=()=>modal({title:'Import setlist',
+    hint:'Paste your setlist. The first line becomes the gig name, lines like "SET 1 - Acoustic" become sets, and numbered lines like "3. Hiling - Mark Carpio" become songs.',
+    text:'',showText:true,action:'Create gig',fn:()=>{
+      const r=parseSetlist($('mText').value);
+      if(!r.sets.length){ $('mHint').textContent='I could not find any numbered songs. Each song needs a number, like "1. Song name".'; return; }
+      const g={id:uid(),name:r.name,sets:r.sets.map(st=>({id:uid(),name:st.name,songs:st.songs.map(x=>({id:uid(),title:x.title,artist:x.artist,text:'',transpose:0}))}))};
+      S.gigs.push(g); $('modal').style.display='none'; switchGig(g.id);
+      $('gigStat').textContent='Imported '+r.sets.reduce((a,x)=>a+x.songs.length,0)+' songs. Tap "Next without chords" to start adding chords.';
+    }});
+  function allSongs(){ const out=[]; curGig().sets.forEach(st=>st.songs.forEach(sg=>out.push(sg))); return out; }
+  function gotoNextMissing(){
+    const all=allSongs(); if(!all.length) return;
+    const i=all.findIndex(x=>x.id===S.cur);
+    let target=null;
+    for(let k=0;k<all.length;k++){ const c=all[(Math.max(i,0)+k)%all.length]; if(!(c.text||'').trim()){ target=c; break; } }
+    if(!target){ modal({title:'All done',hint:'Every song in this gig already has chords.',text:'',showText:false,action:'OK',fn:()=>{ $('modal').style.display='none'; }}); return; }
+    S.cur=target.id; save(); renderAll(); document.body.classList.remove('open'); setEdit(true);
+  }
+  $('nextMissing').onclick=()=>{ document.body.classList.remove('open'); gotoNextMissing(); };
+  $('nextBtn').onclick=()=>{ setEdit(false); renderBar(); gotoNextMissing(); };
+
   /* ---------- gigs ---------- */
   function renderGigs(){
     const sel=$('gigSel'); sel.innerHTML='';
+    let tot=0,have=0; curGig().sets.forEach(st=>st.songs.forEach(sg=>{ tot++; if((sg.text||'').trim()) have++; }));
+    $('gigStat').textContent=tot?have+' of '+tot+' songs have chords':'';
     S.gigs.forEach(g=>{ const o=document.createElement('option'); o.value=g.id; o.textContent=g.name||'Untitled gig'; if(g.id===S.gig) o.selected=true; sel.append(o); });
   }
   function switchGig(id){
@@ -472,7 +529,7 @@
         const gr=document.createElement('span'); gr.className='grab'; gr.textContent='⠿'; gr.title='Drag to reorder'; gr.setAttribute('aria-label','Drag to reorder');
         gr.onclick=e=>e.stopPropagation();
         gr.addEventListener('pointerdown',e=>startDrag(e,sg.id,row));
-        row.dataset.song=sg.id;
+        row.dataset.song=sg.id; if(!(sg.text||'').trim()) row.classList.add('nochords');
         row.append(gr,n,t,mv);
         row.onclick=()=>{ stopScroll(); S.cur=sg.id; setEdit(false); save(); renderAll(); document.body.classList.remove('open'); goCur(); };
         wrap.append(row);
@@ -621,7 +678,7 @@
     $('stage').style.display=editing?'none':'block';
     $('editBtn').style.display=editing?'none':'';
     $('play').style.display=editing?'none':'';
-    if(editing){ $('text').value=cur().song.text; $('title2').value=cur().song.title||''; $('findQ').value=cur().song.title||''; updateFind(); if(!quiet) $('text').focus(); } else renderSheet();
+    if(editing){ $('text').value=cur().song.text; $('title2').value=cur().song.title||''; const cs=cur().song; $('findQ').value=((cs.title||'')+(cs.artist?' '+cs.artist:'')).trim(); updateFind(); if(!(cs.text||'').trim()&&!quiet) $('findPanel').style.display=''; if(!quiet&&!(cs.text||'').trim()) $('findQ').blur(); else if(!quiet) $('text').focus(); } else renderSheet();
   }
 
   const stage=$('stage');
